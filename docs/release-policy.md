@@ -24,11 +24,13 @@ core `spikeforge` `0.6.3`) on 2026-11-25.
   `packages/spikeforge-targets`, not from this standalone checkout.
   This repository has no release workflow and no PyPI trusted
   publisher; the only workflow here is `ci.yml`.
-- Fleet-audit evidence (`docs/fleet-audit.md`) records the mirror
+- Fleet-audit evidence (`internal/fleet-audit.md`) records the mirror
   relationship: standalone `0.1.0` versus monorepo `0.2.1` at audit
   time (now `0.2.4`), PyPI tracking the monorepo version, and the
   standalone file set as a strict subset. Do not add a competing
-  publisher here.
+  publisher here. The fleet-audit record lives in `internal/` because
+  it is process evidence, not user documentation; do not link it from
+  the README.
 - Canonical release path (monorepo `.github/workflows/release.yml`):
   tags are the only trigger with scheme `<distribution>-v<version>`
   (for example `spikeforge-targets-v0.2.4`); one job parses the tag
@@ -69,10 +71,16 @@ core `spikeforge` `0.6.3`) on 2026-11-25.
 
 ## 4. Supported stack
 
-- Python: `requires-python >=3.10`; CI runs the `3.10–3.13` matrix
-  on GitHub-hosted Ubuntu workers. Core itself now requires
-  `>=3.11`; this distribution keeps the `>=3.10` floor and relies on
-  CI to prove the matrix.
+- Python: `requires-python >=3.11`; CI runs the `3.11–3.13` matrix
+  on GitHub-hosted Ubuntu workers. The floor follows the family core
+  pin: `spikeforge~=0.6.3` declares `requires-python >=3.11` (true
+  since core 0.5.1), so no 3.10 interpreter can resolve this
+  distribution's dependencies — the red 3.10 CI job on `main`
+  ([audit #11](https://github.com/Capsize-Games/spikeforge-targets/issues/11))
+  failed at dependency install for exactly that reason. Keep
+  `pyproject.toml`, `capsize.json`, `ci.yml`, and the README badge on
+  the same floor; never re-add a version the core pin cannot install
+  on. Docs-only commits still run CI: do not leave `main` red.
 - Torch: `torch>=2.5` with CPU wheels in CI (`TORCH_INDEX_URL`
   `https://download.pytorch.org/whl/cpu`). CI installs matching
   CPU `torch`/`torchvision` first so the later `spikeforge`
@@ -118,5 +126,5 @@ backend result from the CPU-only baseline.
 Documentation and pin convergence only. No code extraction, no
 re-sync automation, no README redirect, no archive, and no new
 publisher are authorized by this record. Backend file drift noted in
-`docs/fleet-audit.md` (for example `backends/api.py` module maps)
+`internal/fleet-audit.md` (for example `backends/api.py` module maps)
 remains outside this policy fix.

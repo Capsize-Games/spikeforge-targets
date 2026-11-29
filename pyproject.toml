@@ -15,7 +15,10 @@ name = "spikeforge-targets"
 version = "0.1.0"
 description = "Deployment targets, event-driven energy accounting, and backend execution for spikeforge."
 readme = "README.md"
-requires-python = ">=3.10"
+# Floor is >=3.11 because the family core pin at the 0.6.3 line declares
+# requires-python >=3.11 (true since core 0.5.1), so no 3.10 interpreter can
+# resolve this distribution's dependencies. See docs/release-policy.md.
+requires-python = ">=3.11"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 authors = [
@@ -26,8 +29,11 @@ maintainers = [
 ]
 keywords = [
     "spiking neural networks",
+    "spiking-neural-networks",
+    "snn",
     "deployment",
     "neuromorphic",
+    "energy-estimation",
     "lava",
     "norse",
 ]
@@ -37,7 +43,6 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -69,8 +74,11 @@ spikeforge-energy = "spikeforge_targets.energy.cli:main"
 spikeforge-targets = "spikeforge_targets.cli.target_cli:main"
 
 [project.urls]
-Homepage = "https://github.com/capsize-games/spikeforge-targets"
+Homepage = "https://spikeforge.net/"
+Documentation = "https://github.com/Capsize-Games/spikeforge/blob/main/docs/targets-and-interop.md"
 Repository = "https://github.com/capsize-games/spikeforge-targets"
+Changelog = "https://github.com/Capsize-Games/spikeforge-targets/blob/main/CHANGELOG.md"
+Community = "https://capsizegames.com/discord"
 
 [tool.setuptools]
 zip-safe = false
