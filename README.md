@@ -17,6 +17,8 @@ spiking-neural-network interpreter.
 - **Deployment targets** — `reference` (in-process, no SDK), `norse` and
   `lava_loihi2` (optional extras), plus declared `spinnaker2`, `speck`,
   and `xylo` entries whose SDK integrations do not exist yet.
+  See [`docs/targets.md`](docs/targets.md) for the per-target
+  shipped-vs-spec-only reference.
 - **Energy accounting** — event-driven op counts with declared cost-table
   energy and latency estimates, and dense-baseline comparison reports.
 - **Capability matrix** — per-target supported primitives, constraints,
@@ -209,8 +211,9 @@ spikeforge-energy report --topology fc_small --target reference --steps 4 --batc
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md) — the natural first
 contribution here is documenting or implementing a spec-only target
-(`spinnaker2`, `speck`, `xylo`). Good first issues are labelled
-`good first issue` / `help wanted`.
+(`spinnaker2`, `speck`, `xylo`; see
+[`docs/targets.md`](docs/targets.md) for what each one needs).
+Good first issues are labelled `good first issue` / `help wanted`.
 
 ```bash
 pip install "spikeforge~=0.6.3"
