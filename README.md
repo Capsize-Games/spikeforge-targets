@@ -124,11 +124,11 @@ constraints, and substitutions:
       "available": true,
       "supported_count": 16
     },
-    {"name": "norse", "kind": "simulator", "extra": "norse", "available": false},
     {"name": "lava_loihi2", "kind": "hardware", "extra": "lava", "available": false},
     {"name": "spinnaker2", "kind": "hardware", "extra": "spinnaker2", "available": false},
     {"name": "speck", "kind": "hardware", "extra": "speck", "available": false},
-    {"name": "xylo", "kind": "hardware", "extra": "xylo", "available": false}
+    {"name": "xylo", "kind": "hardware", "extra": "xylo", "available": false},
+    {"name": "norse", "kind": "simulator", "extra": "norse", "available": false}
   ]
 }
 ```
