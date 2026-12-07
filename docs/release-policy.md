@@ -1,10 +1,10 @@
-# Release policy — spikeforge-targets (standalone mirror)
+# Release policy: spikeforge-targets (standalone mirror)
 
-Converges this repository on the shared spikeforge family release policy
-for [Capsize-Games/spikeforge-targets#2](https://github.com/Capsize-Games/spikeforge-targets/issues/2).
-Verified against `main` here (`0.1.0`) and the monorepo
-`Capsize-Games/spikeforge` (`packages/spikeforge-targets` `0.2.4`,
-core `spikeforge` `0.6.3`) on 2026-11-25.
+Shared SpikeForge family release policy for this standalone
+`spikeforge-targets` mirror (`0.1.0`), aligned with
+[`Capsize-Games/spikeforge`](https://github.com/Capsize-Games/spikeforge)
+(`packages/spikeforge-targets` `0.2.4`, core `spikeforge` `0.6.3`,
+verified on 2026-11-25).
 
 ## 1. Owner and boundary
 
@@ -45,8 +45,8 @@ core `spikeforge` `0.6.3`) on 2026-11-25.
 ## 3. Version authority: `compatibility.json` and the core pin
 
 - Authority for cross-distribution versions is the monorepo
-  `compatibility.json` `releases` table. Latest row at time of
-  writing: `spikeforge 0.6.3`, `spikeforge-server 0.5.2`,
+  `compatibility.json` `releases` table. Tracked compatibility row
+  (2026-11-25): `spikeforge 0.6.3`, `spikeforge-server 0.5.2`,
   `spikeforge-serve 0.2.7`, `spikeforge-clients 0.1.2`,
   `spikeforge-targets 0.2.4`, `spikeforge-io 0.1.7`,
   `spikeforge-hub 0.5.2`, `dashboard 0.3.0`.
@@ -75,10 +75,10 @@ core `spikeforge` `0.6.3`) on 2026-11-25.
   on GitHub-hosted Ubuntu workers. The floor follows the family core
   pin: `spikeforge~=0.6.3` declares `requires-python >=3.11` (true
   since core 0.5.1), so no 3.10 interpreter can resolve this
-  distribution's dependencies — the red 3.10 CI job on `main`
-  ([audit #11](https://github.com/Capsize-Games/spikeforge-targets/issues/11))
-  failed at dependency install for exactly that reason. Keep
-  `pyproject.toml`, `capsize.json`, `ci.yml`, and the README badge on
+  distribution's dependencies. Python 3.10 CI jobs fail at dependency
+  install for that reason
+  ([issue #11](https://github.com/Capsize-Games/spikeforge-targets/issues/11)).
+  Keep `pyproject.toml`, `capsize.json`, `ci.yml`, and the README badge on
   the same floor; never re-add a version the core pin cannot install
   on. Docs-only commits still run CI: do not leave `main` red.
 - Torch: `torch>=2.5` with CPU wheels in CI (`TORCH_INDEX_URL`
@@ -94,18 +94,21 @@ core `spikeforge` `0.6.3`) on 2026-11-25.
 
 Built-in specs live in `spikeforge_targets/catalog.py`; the
 authoritative consumer view is `spikeforge_targets.capability_matrix`
-(`classify`/`compare_targets`, JSON-serialisable rows per target):
+(`classify`/`compare_targets`, JSON-serialisable rows per target). See
+[`docs/targets.md`](targets.md) for the full shipped-vs-spec-only
+reference.
 
-- `reference` — always available, supports every emitted primitive.
-- `norse` (extra `norse`) — PyTorch simulator; no `CubaLIF`,
+- `reference`: always available, supports every emitted primitive.
+- `norse` (extra `norse`): PyTorch simulator; no `CubaLIF`,
   `Delay`, or `IF` (`IF` substitutes to `LIF`).
-- `lava_loihi2` (extra `lava`) — Loihi 2 path; no native
+- `lava_loihi2` (extra `lava`): Loihi 2 path; no native
   `AvgPool2d` (substitutes `SumPool2d` plus `Scale`), no `CubaLIF`
   or `IF`; defaults to the CPU emulator unless a device run is
   explicitly opted in.
-- `spinnaker2` (extra `spinnaker2`) — no third-order neuron.
-- `speck` (extra `speck`) — one conv/LIF chain, no pooling.
-- `xylo` (extra `xylo`) — low-power LIF fabric, no conv/pooling.
+- `spinnaker2` (extra `spinnaker2`, spec-only): no third-order neuron
+  (`CubaLIF`).
+- `speck` (extra `speck`, spec-only): one conv/LIF chain, no pooling.
+- `xylo` (extra `xylo`, spec-only): low-power LIF fabric, no conv/pooling.
 
 Optional targets report unavailable while their SDK is absent
 (`tests/test_target_registry.py` pins this); never claim a hardware
@@ -113,18 +116,18 @@ backend result from the CPU-only baseline.
 
 ## 6. Downstream consumers
 
-- `999` (`Projects/999`) pins `spikeforge` and
-  `spikeforge-targets` to a specific commit with a deliberate-bump
-  comment rather than a live checkout. Bumping the family pin here
-  does not obligate `999`; its bump is a separate deliberate step.
+- Downstream project `999` pins `spikeforge` and `spikeforge-targets`
+  to a specific commit with a deliberate-bump comment rather than a
+  live checkout. Bumping the family pin here does not obligate `999`;
+  its bump is a separate deliberate step.
 - `spikeforge-hub` follows the same core-pin rule from its own
   `pyproject.toml`; coordinate hub/targets bumps through the same
   `compatibility.json` row.
 
-## 7. Scope guard
+## 7. Mirror scope
 
-Documentation and pin convergence only. No code extraction, no
-re-sync automation, no README redirect, no archive, and no new
-publisher are authorized by this record. Backend file drift noted in
-`internal/fleet-audit.md` (for example `backends/api.py` module maps)
-remains outside this policy fix.
+This standalone repository tracks documentation and core-pin parity
+with the monorepo; it has no re-sync automation and does not publish
+packages. Backend file drift from the canonical monorepo package
+(recorded in `internal/fleet-audit.md`, such as additional backend
+module maps in `backends/api.py`) is tracked separately.
