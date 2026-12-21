@@ -7,11 +7,11 @@ external graph ingestion. Every command prints JSON. ``deploy`` and
 so they work as CI gates, and ``ingest`` surfaces the typed graph errors as a
 plain message with a non-zero exit instead of a traceback.
 
-The heavy work is delegated: :func:`~spikeforge_targets.report.
-deployment_report` classifies a graph, :func:`~spikeforge.nir_bridge.
-roundtrip` proves persistence fidelity, and :func:`~spikeforge.nir_bridge.
-interpret_file` runs an imported graph. This module only shapes CLI input and
-turns the results into exit statuses.
+The heavy work is delegated: :mod:`~spikeforge_targets.cli.deploy_cli` owns
+the deployment report, :func:`~spikeforge.nir_bridge.roundtrip` proves
+persistence fidelity, and :func:`~spikeforge.nir_bridge.interpret_file` runs
+an imported graph. This module only shapes CLI input and turns the results
+into exit statuses.
 """
 
 import argparse
@@ -27,15 +27,14 @@ from spikeforge.nir_bridge.errors import (
     UnsupportedNodeError,
 )
 
-from spikeforge_targets.report import deployment_report
+from spikeforge_targets.cli.deploy_cli import (
+    BATCH,
+    SEED,
+    STEPS,
+    add_deploy_parser,
+)
 from spikeforge_targets.summary import target_summaries
-
-#: Target used for a deployment report when the caller names none.
-DEFAULT_TARGET = "reference"
-#: Synthetic input shape shared by the round-trip and ingest commands.
-STEPS = 8
-BATCH = 2
-SEED = 0
+from spikeforge_targets.test_deploy import matrix_by_name
 
 #: Graph errors ``ingest`` reports cleanly rather than letting them escape.
 GraphError = (
@@ -49,37 +48,6 @@ GraphError = (
 def targets_payload() -> Dict[str, Any]:
     """Return the availability-annotated target registry."""
     return {"targets": target_summaries()}
-
-
-def deploy_report(
-    topology: str,
-    target: str = DEFAULT_TARGET,
-    dataset: Optional[str] = None,
-    sample: int = 0,
-) -> Dict[str, Any]:
-    """Return the deployment report for ``topology`` against ``target``.
-
-    A ``dataset`` selects the sample whose spikes drive the validation and
-    substitution sections; without it a deterministic synthetic fixture is
-    used, so the report still carries the executed substitution view while
-    staying offline.
-    """
-    if dataset is None:
-        spec, module, spikes = fixture.synthetic_input(
-            topology, STEPS, BATCH, SEED
-        )
-        return deployment_report(
-            spec, target, module=module, spikes=spikes
-        )
-    from spikeforge.cli import verify
-
-    spec, module, spikes = verify.sample_input(topology, dataset, sample)
-    return deployment_report(spec, target, module=module, spikes=spikes)
-
-
-def deploy_exit(report: Dict[str, Any]) -> int:
-    """Return the process status for a deployment report."""
-    return 0 if report["deployable"] else 1
 
 
 def roundtrip_report(
@@ -101,6 +69,35 @@ def roundtrip_report(
 def roundtrip_exit(report: Dict[str, Any]) -> int:
     """Return the process status for a round-trip fidelity report."""
     return 0 if report["identical"] else 1
+
+
+def _parse_targets(value: Optional[str]) -> Optional[List[str]]:
+    """Split a comma-separated ``--targets`` filter, or return ``None``."""
+    if value is None:
+        return None
+    names = [name.strip() for name in value.split(",") if name.strip()]
+    return names or None
+
+
+def test_deploy_report(
+    topology: str, targets: Optional[str] = None
+) -> Dict[str, Any]:
+    """Return the simulator-backed test-deploy matrix for ``topology``.
+
+    The matrix runs every target whose simulator is available; an absent SDK
+    or a declared-only simulator reports ``unavailable`` with a named reason
+    rather than a failure, so the report is a capability view and not a gate
+    on the optional extras.
+    """
+    matrix = matrix_by_name(
+        topology, STEPS, BATCH, SEED, targets=_parse_targets(targets)
+    )
+    return matrix.to_dict()
+
+
+def test_deploy_exit(report: Dict[str, Any]) -> int:
+    """Return the process status for a test-deploy matrix."""
+    return 0 if report["ok"] else 1
 
 
 def _readout(result: Any) -> List[float]:
@@ -132,20 +129,18 @@ def _run_targets(args: argparse.Namespace) -> int:
     return 0
 
 
-def _run_deploy(args: argparse.Namespace) -> int:
-    """Print a deployment report and return its usability status."""
-    report = deploy_report(
-        args.topology, args.target, args.dataset, args.sample
-    )
-    print(json.dumps(report, indent=2))
-    return deploy_exit(report)
-
-
 def _run_roundtrip(args: argparse.Namespace) -> int:
     """Print the NIR round-trip report and return its fidelity status."""
     report = roundtrip_report(args.topology, args.out)
     print(json.dumps(report, indent=2))
     return roundtrip_exit(report)
+
+
+def _run_test_deploy(args: argparse.Namespace) -> int:
+    """Print the test-deploy matrix JSON and return its verdict status."""
+    report = test_deploy_report(args.topology, args.targets)
+    print(json.dumps(report, indent=2))
+    return test_deploy_exit(report)
 
 
 def _run_ingest(args: argparse.Namespace) -> int:
@@ -164,17 +159,24 @@ def add_subcommands(subs: Any) -> None:
     listing = subs.add_parser("targets", help="list deployment targets")
     listing.set_defaults(handler=_run_targets)
 
-    deploy = subs.add_parser("deploy", help="report a topology's target fit")
-    deploy.add_argument("--topology", default="conv_net")
-    deploy.add_argument("--target", default=DEFAULT_TARGET)
-    deploy.add_argument("--dataset", default=None)
-    deploy.add_argument("--sample", type=int, default=0)
-    deploy.set_defaults(handler=_run_deploy)
+    add_deploy_parser(subs)
 
     trip = subs.add_parser("roundtrip", help="round-trip a graph via disk")
     trip.add_argument("--topology", default="conv_net")
     trip.add_argument("--out", default=None)
     trip.set_defaults(handler=_run_roundtrip)
+
+    matrix = subs.add_parser(
+        "test-deploy",
+        help="test-deploy a topology across the available simulators",
+    )
+    matrix.add_argument("--topology", default="conv_net")
+    matrix.add_argument(
+        "--targets",
+        default=None,
+        help="comma-separated target names; default is every target",
+    )
+    matrix.set_defaults(handler=_run_test_deploy)
 
     ingest = subs.add_parser("ingest", help="run an external NIR graph")
     ingest.add_argument("--file", required=True)

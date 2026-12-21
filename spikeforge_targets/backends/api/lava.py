@@ -1,70 +1,23 @@
-"""Isolated probes and imports for the optional backend SDKs.
+"""The Lava execution touch-point behind the isolated SDK probe.
 
-This is the only module in the backend package that imports a backend SDK.
-Imports happen inside functions, never at module import time, so a missing
-package never breaks importing the backends; callers read
-:func:`module_available` first and degrade honestly. Norse neuron factories
-and the Lava execution touch-point are wrapped here so upstream API churn is
-contained to one file.
+Split out of the ``api`` package root so each vendor's runner lives in its
+own file. The layer graph is built from ``lava.proc`` processes and run with
+the hardware config when a device run is opted in, else the Loihi 2 CPU
+emulator. Upstream API churn stays contained here.
 """
 
 import os
-from importlib import import_module
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Sequence, Tuple
 
 import numpy as np
 
+from spikeforge_targets.backends.api.probes import require
 from spikeforge_targets.backends.errors import BackendUnavailableError
 
-#: Backend name -> the module whose presence makes it available.
-BACKEND_MODULES: Dict[str, str] = {"norse": "norse", "lava_loihi2": "lava"}
 #: Environment variable that opts a Lava run onto attached hardware.
 LAVA_DEVICE_ENV = "SPIKEFORGE_LAVA_DEVICE"
 #: Legacy environment variable kept working as a fallback.
 LAVA_DEVICE_LEGACY_ENV = "SNN_LAVA_DEVICE"
-
-
-def module_available(name: str) -> bool:
-    """Return True when ``name`` can be imported in this environment."""
-    try:
-        import_module(name)
-    except ImportError:
-        return False
-    return True
-
-
-def version(name: str) -> Optional[str]:
-    """Return ``name``'s version string, or ``None`` when absent."""
-    try:
-        module = import_module(name)
-    except ImportError:
-        return None
-    value = getattr(module, "__version__", None)
-    return str(value) if value else None
-
-
-def require(module_name: str, extra: str) -> Any:
-    """Import ``module_name`` or raise a named unavailable error."""
-    try:
-        return import_module(module_name)
-    except ImportError as exc:
-        raise BackendUnavailableError(extra, extra) from exc
-
-
-def norse_lif(
-    p: float, v_leak: float, v_threshold: float, v_reset: Optional[float]
-) -> Any:
-    """Return a Norse ``LIF`` neuron with leak ``p`` and its thresholds."""
-    norse = require("norse", "norse")
-    return norse.LIF(
-        p=p, v_leak=v_leak, v_threshold=v_threshold, v_reset=v_reset
-    )
-
-
-def norse_li(p: float, v_leak: float) -> Any:
-    """Return a Norse ``LI`` integrator with leak ``p`` and leak potential."""
-    norse = require("norse", "norse")
-    return norse.LI(p=p, v_leak=v_leak)
 
 
 def lava_device_present() -> bool:
@@ -141,6 +94,30 @@ def _lava_build(
     return layers
 
 
+def _lava_run_setup(
+    program: Dict[str, Any], spikes: Any
+) -> Tuple[List[Any], Any, Any, int]:
+    """Build the Lava layers, monitor, step condition, and step count."""
+    by_name = {
+        "dense": _lava_attr("lava.proc.dense.process", "Dense"),
+        "lif": _lava_attr("lava.proc.lif.process", "LIF"),
+    }
+    monitor_cls = _lava_attr("lava.proc.monitor.process", "Monitor")
+    steps_cls = _lava_attr("lava.magma.core.run_conditions", "RunSteps")
+    layers = _lava_build(program, by_name)
+    steps = int(spikes.shape[0])
+    monitor = _lava_monitor(layers, monitor_cls(), steps)
+    return layers, monitor, steps_cls, steps
+
+
+def _lava_traces(monitor: Any, device: bool) -> Dict[str, Any]:
+    """Return the named readout traces for a Lava run."""
+    return {
+        "readout": np.asarray(monitor.get_data()),
+        "path": "loihi2_device" if device else "loihi2_emulator",
+    }
+
+
 def lava_run(
     program: Dict[str, Any], spikes: Any, device: bool
 ) -> Dict[str, Any]:
@@ -152,19 +129,9 @@ def lava_run(
     shape a :class:`BackendResult`. Upstream API drift raises here and is
     surfaced as a named backend error rather than a silent wrong answer.
     """
-    by_name = {
-        "dense": _lava_attr("lava.proc.dense.process", "Dense"),
-        "lif": _lava_attr("lava.proc.lif.process", "LIF"),
-    }
-    monitor_cls = _lava_attr("lava.proc.monitor.process", "Monitor")
-    steps_cls = _lava_attr("lava.magma.core.run_conditions", "RunSteps")
-    layers = _lava_build(program, by_name)
-    monitor = _lava_monitor(layers, monitor_cls(), int(spikes.shape[0]))
+    layers, monitor, steps_cls, steps = _lava_run_setup(program, spikes)
     layers[0].run(
-        condition=steps_cls(num_steps=int(spikes.shape[0])),
+        condition=steps_cls(num_steps=steps),
         run_cfg=_lava_run_config(device),
     )
-    return {
-        "readout": np.asarray(monitor.get_data()),
-        "path": "loihi2_device" if device else "loihi2_emulator",
-    }
+    return _lava_traces(monitor, device)

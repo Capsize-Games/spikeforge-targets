@@ -94,26 +94,30 @@ spikeforge-targets deploy --topology conv_net --target speck
   order-of-magnitude figures from Davies et al., IEEE Micro 2018); not
   measured on this machine.
 
-## Spec-only targets
+## Vendor simulator targets
 
-`spinnaker2`, `speck`, and `xylo` each have a declared `TargetSpec`, an
-entry in `probe.EXTRA_MODULES`, and a bundled order-of-magnitude cost
-table (`measured: false`), but **no entry in `BACKENDS`** and **no
-installable pip extra** in `pyproject.toml` (only `[norse]`, `[lava]`,
-and `[dev]` are defined, so `pip install "spikeforge-targets[spinnaker2]"`
-installs no backend SDK). As a result:
+`speck` and `xylo` now have executable software-simulator adapters registered
+in `BACKENDS` (via `VendorBackend` in
+`spikeforge_targets/backends/vendor_backend.py` and isolated runners in
+`spikeforge_targets/backends/api/vendors.py`) and optional extras in
+`pyproject.toml`:
 
-- `backend_for(name)` returns `None`, and `compile_run` returns
-  `status: "error"` with
-  `"no executable backend is registered for '<name>'"`.
-- On a machine with no optional SDKs installed, all three report
-  `available: false` (as do `norse` and `lava_loihi2`; only `reference`
-  is available).
-- None of the three have executable SDK integrations, runs, or device
-  measurements here. Both their probe module names and declared primitive
-  sets are **unverified** against current vendor toolchains and hardware.
+- **`speck` (`[speck]` = `sinabs`)**: Verified against `sinabs==3.1.3` (which
+  pins `nir<=1.0.4`). Runs `sinabs.layers.LIF` (`SingleSpike`, `MembraneReset`,
+  `norm_input=False`) over `[batch, time, features]`. Reports
+  `path: "speck_simulator"` and `estimate: true`. No physical chip is probed.
+- **`xylo` (`[xylo]` = `rockpool[torch]`)**: Verified against
+  `rockpool==3.1.0`. Uses `rockpool.nn.modules.torch.LIFNeuronTorch`
+  (subtractive reset) over full `[batch, time, features]` tensors so per-item
+  batch state is preserved. Reports `path: "xylo_simulator"` and
+  `estimate: true`. No physical chip is probed.
+- **`spinnaker2` (no PyPI extra)**: `VendorBackend` and capability probing
+  remain registered, reporting `status: "unavailable"` when absent.
+  `py-spinnaker2` is GitLab-only (`https://gitlab.com/spinnaker2/py-spinnaker2`)
+  with `git+` dependencies (`PACMAN2`, `SpiNNMan2`) and `nir<=1.0.4` /
+  `numpy<=2.3.4` pins, so it cannot be declared as a PyPI optional extra.
 
-### `spinnaker2` (spec-only: no third-order neuron)
+### `spinnaker2` (executable adapter; GitLab-only SDK)
 
 - Matrix entry: kind `hardware`, extra `spinnaker2` (probe module
   `spinnaker2`), supports 15 of 16 emitted primitives (all except
